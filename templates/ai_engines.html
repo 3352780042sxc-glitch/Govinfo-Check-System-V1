@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block title %}AI引擎管理{% endblock %}
+
+{% block content %}
+<div class="layui-row">
+    <div class="layui-col-md12">
+        <div class="layui-card">
+            <div class="layui-card-header">
+                <div class="layui-row">
+                    <div class="layui-col-md6">
+                        <h2>AI引擎管理</h2>
+                    </div>
+                    <div class="layui-col-md6 text-right">
+                        <a href="{{ url_for('ai_engines_add') }}" class="layui-btn layui-btn-normal">添加AI引擎</a>
+                    </div>
+                </div>
+            </div>
+            <div class="layui-card-body">
+                <!-- AI引擎橱窗列表 -->
+                <div class="layui-row layui-col-space15">
+                    {% if engines %}
+                        {% for engine in engines %}
+                        <div class="layui-col-md4">
+                            <div class="layui-card ai-engine-card {{ 'ai-engine-active' if engine.is_active else 'ai-engine-inactive' }}">
+                                <div class="layui-card-header">
+                                    <div class="engine-status" data-id="{{ engine.id }}">
+                                        <span class="layui-badge {{ 'layui-bg-green' if engine.is_active else 'layui-bg-gray' }}">
+                                            {{ '已启用' if engine.is_active else '已禁用' }}
+                                        </span>
+                                    </div>
+                                    <h3>{{ engine.service_name }}</h3>
+                                </div>
+                                <div class="layui-card-body">
+                                    <div class="engine-info">
+                                        <div class="info-item">
+                                            <label>模型名称：</label>
+                                            <span>{{ engine.model_name }}</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>API地址：</label>
+                                            <span class="api-url">{{ engine.api_url }}</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>API密钥：</label>
+                                            <span class="api-key">{{ '*' * engine.api_key|length }}</span>
+                                        </div>
+                                        <div class="info-item">
+                                            <label>创建时间：</label>
+                                            <span>{{ engine.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                                        </div>
+                                    </div>
+                                    <div class="layui-btn-container text-center mt-3">
+                                        <a href="{{ url_for('ai_engines_edit', id=engine.id) }}" class="layui-btn layui-btn-normal layui-btn-sm">编辑</a>
+                                        <a href="{{ url_for('ai_chat', engine_id=engine.id) }}" class="layui-btn layui-btn-primary layui-btn-sm">测试</a>
+                                        <button class="layui-btn {{ 'layui-btn-warm' if engine.is_active else 'layui-btn-success' }} layui-btn-sm toggle-btn"
+                                                data-id="{{ engine.id }}" data-active="{{ engine.is_active }}">
+                                            {{ '禁用' if engine.is_active else '启用' }}
+                                        </button>
+                                        <button class="layui-btn layui-btn-danger layui-btn-sm delete-btn" data-id="{{ engine.id }}">
+                                            删除
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="layui-col-md12">
+                            <div class="layui-card">
+                                <div class="layui-card-body text-center">
+                                    <p class="text-muted">暂无AI引擎，请点击上方按钮添加</p>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .ai-engine-card {
+        border-radius: 8px;
+        box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+        overflow: hidden;
+    }
+    
+    .ai-engine-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px 0 rgba(0, 0, 0, 0.15);
+    }
+    
+    .ai-engine-card.ai-engine-active {
+        border-left: 4px solid #5FB878;
+    }
+    
+    .ai-engine-card.ai-engine-inactive {
+        border-left: 4px solid #C2C2C2;
+        opacity: 0.8;
+    }
+    
+    .ai-engine-card .layui-card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px 20px;
+        background-color: #f7f7f7;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .ai-engine-card .layui-card-header h3 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: bold;
+    }
+    
+    .engine-info {
+        padding: 10px 0;
+    }
+    
+    .info-item {
+        margin-bottom: 10px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+    
+    .info-item label {
+        font-weight: bold;
+        color: #666;
+        width: 80px;
+        flex-shrink: 0;
+        padding-right: 10px;
+    }
+    
+    .info-item span {
+        color: #333;
+        word-break: break-all;
+    }
+    
+    .api-url {
+        color: #1E9FFF;
+    }
+    
+    .api-key {
+        font-family: monospace;
+        letter-spacing: 2px;
+    }
+    
+    .text-right {
+        text-align: right;
+    }
+    
+    .text-center {
+        text-align: center;
+    }
+    
+    .mt-3 {
+        margin-top: 15px;
+    }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    layui.use(['layer', 'jquery'], function() {
+        var layer = layui.layer;
+        var $ = layui.jquery;
+        
+        // 切换AI引擎状态
+        $('.toggle-btn').click(function() {
+            var id = $(this).data('id');
+            var isActive = $(this).data('active');
+            var action = isActive ? '禁用' : '启用';
+            
+            layer.confirm('确定要' + action + '该AI引擎吗？', {
+                btn: ['确定', '取消'],
+                icon: 3
+            }, function() {
+                $.ajax({
+                    url: '/ai_engines/' + id + '/toggle',
+                    type: 'POST',
+                    dataType: 'json',
+                    success: function(res) {
+                        if (res.success) {
+                            layer.msg(res.message, {icon: 1});
+                            setTimeout(function() {
+                                window.location.reload();
+                            }, 1000);
+                        } else {
+                            layer.msg(res.message, {icon: 2});
+                        }
+                    },
+                    error: function() {
+                        layer.msg('操作失败，请重试', {icon: 2});
+                    }
+                });
+            });
+        });
+        
+        // 删除AI引擎
+        $('.delete-btn').click(function() {
+            var id = $(this).data('id');
+            
+            layer.confirm('确定要删除该AI引擎吗？此操作不可恢复！', {
+                btn: ['确定', '取消'],
+                icon: 2
+            }, function() {
+                $.ajax({
+                    url: '/ai_engines/' + id + '/delete',
+                    type: 'POST',
+                    dataType: 'json',
+                    success: function(res) {
+                        if (res.success) {
+                            layer.msg(res.message, {icon: 1});
+                            setTimeout(function() {
+                                window.location.reload();
+                            }, 1000);
+                        } else {
+                            layer.msg(res.message, {icon: 2});
+                        }
+                    },
+                    error: function() {
+                        layer.msg('删除失败，请重试', {icon: 2});
+                    }
+                });
+            });
+        });
+    });
+</script>
+{% endblock %}

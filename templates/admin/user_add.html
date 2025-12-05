@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>添加用户 - 舆情分析系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='layui/css/layui.css') }}">
+</head>
+<body>
+    <div class="layui-layout layui-layout-admin">
+        <!-- 头部 -->
+        <div class="layui-header">
+            <div class="layui-logo">舆情分析系统</div>
+            <ul class="layui-nav layui-layout-right">
+                <li class="layui-nav-item">
+                    <a href="javascript:;">
+                        <img src="{{ url_for('static', filename='default_avatar.png') }}" class="layui-nav-img">
+                        {{ current_user.username }}
+                    </a>
+                    <dl class="layui-nav-child">
+                        <dd><a href="#">个人中心</a></dd>
+                        <dd><a href="{{ url_for('logout') }}">退出登录</a></dd>
+                    </dl>
+                </li>
+            </ul>
+        </div>
+        
+        <!-- 侧边栏 -->
+        <div class="layui-side layui-bg-black">
+            <div class="layui-side-scroll">
+                <ul class="layui-nav layui-nav-tree" lay-filter="test">
+                    <li class="layui-nav-item"><a href="{{ url_for('index') }}"><i class="layui-icon layui-icon-home"></i> 首页</a></li>
+                    <li class="layui-nav-item"><a href="{{ url_for('info_list') }}"><i class="layui-icon layui-icon-list"></i> 信息管理</a></li>
+                    {% if current_user.role.name == '管理员' %}
+                    <li class="layui-nav-item layui-nav-itemed">
+                        <a href="javascript:;"><i class="layui-icon layui-icon-set"></i> 后台管理</a>
+                        <dl class="layui-nav-child">
+                            <dd><a href="{{ url_for('role_list') }}">角色管理</a></dd>
+                            <dd class="layui-this"><a href="{{ url_for('user_list') }}">用户管理</a></dd>
+                            <dd><a href="{{ url_for('settings') }}">系统设置</a></dd>
+                        </dl>
+                    </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+        
+        <!-- 主内容区 -->
+        <div class="layui-body">
+            <div style="padding: 20px;">
+                <div class="layui-card">
+                    <div class="layui-card-header">添加用户</div>
+                    <div class="layui-card-body">
+                        <form class="layui-form" method="POST" action="">
+                            {{ form.hidden_tag() }}
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">用户名</label>
+                                <div class="layui-input-block">
+                                    {{ form.username(class="layui-input", placeholder="请输入用户名") }}
+                                </div>
+                            </div>
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">密码</label>
+                                <div class="layui-input-block">
+                                    {{ form.password(class="layui-input", placeholder="请输入密码", type="password") }}
+                                </div>
+                            </div>
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">确认密码</label>
+                                <div class="layui-input-block">
+                                    {{ form.confirm_password(class="layui-input", placeholder="请确认密码", type="password") }}
+                                </div>
+                            </div>
+                            <div class="layui-form-item">
+                                <label class="layui-form-label">角色</label>
+                                <div class="layui-input-block">
+                                    {{ form.role_id(class="layui-input") }}
+                                </div>
+                            </div>
+                            <div class="layui-form-item">
+                                <div class="layui-input-block">
+                                    <button type="submit" class="layui-btn layui-btn-primary">添加用户</button>
+                                    <a href="{{ url_for('user_list') }}" class="layui-btn layui-btn-normal">返回</a>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 底部 -->
+        <div class="layui-footer">
+            <!-- 底部内容 -->
+            © 政企智能舆情分析报告生成智能体应用系统
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='layui/layui.js') }}"></script>
+    <script>
+        layui.use(['element', 'form', 'layer'], function() {
+            var element = layui.element;
+            var form = layui.form;
+            var layer = layui.layer;
+            
+            // 表单验证
+            form.verify({
+                username: function(value, item) {
+                    if (value.length === 0) {
+                        return '用户名不能为空';
+                    }
+                    if (value.length < 2 || value.length > 50) {
+                        return '用户名长度必须在2到50个字符之间';
+                    }
+                },
+                password: function(value, item) {
+                    if (value.length === 0) {
+                        return '密码不能为空';
+                    }
+                    if (value.length < 6) {
+                        return '密码长度不能少于6个字符';
+                    }
+                },
+                confirm_password: function(value, item) {
+                    var password = $('input[name="password"]').val();
+                    if (value !== password) {
+                        return '两次输入的密码不一致';
+                    }
+                }
+            });
+            
+            // 提示消息
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        layer.msg('{{ message }}', {icon: {{ '1' if category == 'success' else '5' }}});
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        });
+    </script>
+</body>
+</html>

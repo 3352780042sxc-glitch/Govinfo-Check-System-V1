@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}编辑数据{% endblock %}
+
+{% block content %}
+<div class="layui-card">
+    <div class="layui-card-header">
+        <h3>编辑数据</h3>
+    </div>
+    <div class="layui-card-body">
+        <form class="layui-form" action="" method="post">
+            <div class="layui-form-item">
+                <label class="layui-form-label">ID</label>
+                <div class="layui-input-block">
+                    <input type="text" name="id" value="{{ item.id }}" disabled class="layui-input layui-bg-gray">
+                </div>
+            </div>
+            
+            <div class="layui-form-item layui-form-text">
+                <label class="layui-form-label">标题</label>
+                <div class="layui-input-block">
+                    <input type="text" name="title" value="{{ item.title }}" required lay-verify="required" placeholder="请输入标题" class="layui-input">
+                </div>
+            </div>
+            
+            <div class="layui-form-item layui-form-text">
+                <label class="layui-form-label">内容</label>
+                <div class="layui-input-block">
+                    <textarea name="content" placeholder="请输入内容" class="layui-textarea" style="height: 300px;">{{ item.content if item.content else '' }}</textarea>
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">来源</label>
+                <div class="layui-input-block">
+                    <input type="text" name="source" value="{{ item.source }}" required lay-verify="required" placeholder="请输入来源" class="layui-input">
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">关联采集规则</label>
+                <div class="layui-input-block">
+                    {% for rule in all_rules %}
+                    <input type="checkbox" name="rule_ids" value="{{ rule.id }}" title="{{ rule.site_name }}" 
+                           {% if rule in item.rules %}checked{% endif %} class="layui-checkbox">
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">原文URL</label>
+                <div class="layui-input-block">
+                    <input type="text" name="original_url" value="{{ item.original_url }}" placeholder="请输入原文URL" class="layui-input">
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">封面图URL</label>
+                <div class="layui-input-block">
+                    <input type="text" name="cover" value="{{ item.cover if item.cover else '' }}" placeholder="请输入封面图URL" class="layui-input">
+                    {% if item.cover %}
+                    <div style="margin-top: 10px;">
+                        <img src="{{ item.cover }}" style="max-width: 200px; max-height: 100px; border: 1px solid #eee;">
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">深度采集</label>
+                <div class="layui-input-block">
+                    <input type="checkbox" name="is_deep_crawled" lay-skin="switch" lay-text="是|否" {{ 'checked' if item.is_deep_crawled else '' }}>
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">采集状态</label>
+                <div class="layui-input-block">
+                    <select name="deep_crawl_status">
+                        <option value="已完成" {{ 'selected' if item.deep_crawl_status == '已完成' else '' }}>已完成</option>
+                        <option value="未采集" {{ 'selected' if item.deep_crawl_status == '未采集' else '' }}>未采集</option>
+                        <option value="采集失败" {{ 'selected' if item.deep_crawl_status == '采集失败' else '' }}>采集失败</option>
+                        <option value="采集中断" {{ 'selected' if item.deep_crawl_status == '采集中断' else '' }}>采集中断</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <div class="layui-input-block">
+                    <button type="submit" class="layui-btn" lay-submit lay-filter="editForm">保存修改</button>
+                    <a href="{{ url_for('warehouse') }}" class="layui-btn layui-btn-primary">返回列表</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    layui.use(['form', 'layer'], function() {
+        var form = layui.form;
+        var layer = layui.layer;
+        
+        // 表单验证
+        form.verify({
+            required: function(value, item) {
+                if (!value || value.trim() === '') {
+                    return '此项为必填项';
+                }
+            }
+        });
+        
+        // 表单提交
+        form.on('submit(editForm)', function(data) {
+            // 处理表单数据
+            var formData = data.field;
+            formData.is_deep_crawled = formData.is_deep_crawled ? 'true' : 'false';
+            
+            // 可以在这里添加额外的数据处理逻辑
+            
+            return true; // 继续提交
+        });
+    });
+});
+</script>
+{% endblock %}

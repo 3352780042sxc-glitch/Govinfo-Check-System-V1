@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}舆情分析系统{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='layui/css/layui.css') }}">
+</head>
+<body>
+    <div class="layui-layout layui-layout-admin">
+        <!-- 头部 -->
+        <div class="layui-header">
+            <div class="layui-logo">舆情分析系统</div>
+            <ul class="layui-nav layui-layout-right">
+                <li class="layui-nav-item">
+                    <a href="javascript:;">
+                        <img src="{{ url_for('static', filename='default_avatar.png') }}" class="layui-nav-img">
+                        {{ current_user.username }}
+                    </a>
+                    <dl class="layui-nav-child">
+                        <dd><a href="#">个人中心</a></dd>
+                        <dd><a href="{{ url_for('logout') }}">退出登录</a></dd>
+                    </dl>
+                </li>
+            </ul>
+        </div>
+        
+        <!-- 侧边栏 -->
+        <div class="layui-side layui-bg-black">
+            <div class="layui-side-scroll">
+                <ul class="layui-nav layui-nav-tree" lay-filter="test" lay-spread="1">
+                    <li class="layui-nav-item">
+                        <a href="javascript:;"><i class="layui-icon layui-icon-set"></i> 系统菜单</a>
+                        <dl class="layui-nav-child">
+                            <dd><a href="{{ url_for('index') }}"><i class="layui-icon layui-icon-home"></i> 首页</a></dd>
+            <dd><a href="{{ url_for('crawler') }}"><i class="layui-icon layui-icon-data"></i> 数据采集管理</a></dd>
+            <dd><a href="{{ url_for('crawl_rules') }}"><i class="layui-icon layui-icon-template"></i> 采集规则库</a></dd>
+            <dd><a href="{{ url_for('ai_engines') }}"><i class="layui-icon layui-icon-face-smile"></i> AI引擎管理</a></dd>
+            <dd><a href="{{ url_for('warehouse') }}"><i class="layui-icon layui-icon-database"></i> 数据仓库管理</a></dd>
+                            {% if current_user.role.name == '管理员' %}
+                            <dd><a href="{{ url_for('role_list') }}"><i class="layui-icon layui-icon-user"></i> 角色管理</a></dd>
+                            <dd><a href="{{ url_for('user_list') }}"><i class="layui-icon layui-icon-group"></i> 用户管理</a></dd>
+                            <dd><a href="{{ url_for('settings') }}"><i class="layui-icon layui-icon-set-fill"></i> 系统设置</a></dd>
+                            {% endif %}
+                        </dl>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        
+        <!-- 主内容区 -->
+        <div class="layui-body">
+            <div style="padding: 20px;">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="layui-alert layui-bg-{{ 'green' if category == 'success' else 'red' }}" closeBtn="0">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+                
+                {% block content %}
+                {% endblock %}
+            </div>
+        </div>
+        
+        <!-- 底部 -->
+        <div class="layui-footer">
+            <!-- 底部内容 -->
+            © 舆情分析系统
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <script src="{{ url_for('static', filename='layui/layui.js') }}"></script>
+    <script>
+        $(document).ready(function() {
+            // 页面加载完成后，自动为所有一级菜单添加展开类
+            $('.layui-nav-tree .layui-nav-item').addClass('layui-nav-itemed');
+        });
+        
+        layui.use('element', function() {
+            var element = layui.element;
+            
+            // 初始化侧边栏
+            element.render('nav');
+            
+            // 监听所有导航链接的点击事件，阻止默认的收起行为
+            $('.layui-nav-tree a').on('click', function(e) {
+                // 阻止事件冒泡，防止触发父级菜单的收起行为
+                e.stopPropagation();
+                
+                // 手动保持所有一级菜单展开状态
+                $('.layui-nav-tree .layui-nav-item').addClass('layui-nav-itemed');
+            });
+            
+            // 阻止点击空白区域导致菜单收起
+            $('.layui-side').on('click', function(e) {
+                e.stopPropagation();
+            });
+        });
+    </script>
+    
+    {% block scripts %}
+    {% endblock %}
+</body>
+</html>

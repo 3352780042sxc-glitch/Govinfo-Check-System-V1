@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}编辑AI引擎{% endblock %}
+
+{% block content %}
+<div class="layui-row">
+    <div class="layui-col-md12">
+        <div class="layui-card">
+            <div class="layui-card-header">
+                <h2>编辑AI引擎</h2>
+            </div>
+            <div class="layui-card-body">
+                <form class="layui-form" action="{{ url_for('ai_engines_edit', id=engine.id) }}" method="POST">
+                    <div class="layui-form-item">
+                        <label class="layui-form-label required">服务商名称</label>
+                        <div class="layui-input-block">
+                            <input type="text" name="service_name" lay-verify="required" placeholder="请输入服务商名称" autocomplete="off" class="layui-input" value="{{ engine.service_name }}">
+                        </div>
+                    </div>
+                    
+                    <div class="layui-form-item">
+                        <label class="layui-form-label required">API地址</label>
+                        <div class="layui-input-block">
+                            <input type="text" name="api_url" lay-verify="required|url" placeholder="请输入API地址（如：https://api.openai.com/v1/chat/completions）" autocomplete="off" class="layui-input" value="{{ engine.api_url }}">
+                        </div>
+                    </div>
+                    
+                    <div class="layui-form-item">
+                        <label class="layui-form-label required">API密钥</label>
+                        <div class="layui-input-block">
+                            <input type="password" name="api_key" lay-verify="required" placeholder="请输入API密钥" autocomplete="off" class="layui-input" value="{{ engine.api_key }}">
+                        </div>
+                    </div>
+                    
+                    <div class="layui-form-item">
+                        <label class="layui-form-label required">模型名称</label>
+                        <div class="layui-input-block">
+                            <input type="text" name="model_name" lay-verify="required" placeholder="请输入模型名称（如：gpt-3.5-turbo）" autocomplete="off" class="layui-input" value="{{ engine.model_name }}">
+                        </div>
+                    </div>
+                    
+                    <div class="layui-form-item">
+                        <label class="layui-form-label">状态</label>
+                        <div class="layui-input-block">
+                            <input type="checkbox" name="is_active" lay-skin="switch" lay-text="启用|禁用" {% if engine.is_active %}checked{% endif %}>
+                        </div>
+                    </div>
+                    
+                    <div class="layui-form-item">
+                        <div class="layui-input-block">
+                            <button type="submit" class="layui-btn layui-btn-normal" lay-submit lay-filter="edit">保存修改</button>
+                            <a href="{{ url_for('ai_engines') }}" class="layui-btn layui-btn-primary">返回列表</a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    layui.use(['form', 'layer'], function() {
+        var form = layui.form;
+        var layer = layui.layer;
+        
+        // 表单验证
+        form.verify({
+            required: [/^\S+$/, '此项为必填项'],
+            url: function(value) {
+                if (!/^https?:\/\/.*/.test(value)) {
+                    return '请输入有效的URL地址，必须以http://或https://开头';
+                }
+            }
+        });
+        
+        // 表单提交事件
+        form.on('submit(edit)', function(data) {
+            // 可以在这里添加额外的验证逻辑
+            return true;
+        });
+        
+        // 初始化表单
+        form.render();
+    });
+</script>
+{% endblock %}

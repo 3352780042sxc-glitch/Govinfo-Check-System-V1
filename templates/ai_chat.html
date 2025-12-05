@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI模型对话测试</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='layui/css/layui.css') }}">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+        .chat-container {
+            max-width: 1200px;
+            margin: 20px auto;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        .chat-header {
+            padding: 15px 20px;
+            background-color: #1E9FFF;
+            color: #fff;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .chat-model-info {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .chat-history {
+            height: 500px;
+            overflow-y: auto;
+            padding: 20px;
+            background-color: #fafafa;
+        }
+        .chat-message {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: flex-start;
+        }
+        .chat-message.user {
+            justify-content: flex-end;
+        }
+        .chat-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            margin: 0 10px;
+            background-color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .chat-avatar.ai {
+            background-color: #1E9FFF;
+            color: #fff;
+        }
+        .chat-avatar.user {
+            background-color: #5FB878;
+            color: #fff;
+        }
+        .chat-content {
+            max-width: 70%;
+            padding: 12px 18px;
+            border-radius: 18px;
+            position: relative;
+            word-wrap: break-word;
+        }
+        .chat-message.ai .chat-content {
+            background-color: #e6f2ff;
+            color: #333;
+            border-bottom-left-radius: 5px;
+        }
+        .chat-message.user .chat-content {
+            background-color: #1E9FFF;
+            color: #fff;
+            border-bottom-right-radius: 5px;
+        }
+        .chat-time {
+            font-size: 12px;
+            color: #999;
+            margin-top: 5px;
+            text-align: right;
+        }
+        .chat-input-area {
+            padding: 20px;
+            background-color: #fff;
+            border-top: 1px solid #e6e6e6;
+        }
+        .chat-input {
+            width: 100%;
+            height: 100px;
+            border: 1px solid #e6e6e6;
+            border-radius: 8px;
+            padding: 10px;
+            resize: none;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .chat-actions {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+        }
+        .btn-clear {
+            margin-right: 10px;
+        }
+        .loading-indicator {
+            display: none;
+            text-align: center;
+            padding: 10px;
+            color: #1E9FFF;
+        }
+        .layui-icon-loading {
+            animation: layui-rotate 1.5s linear infinite;
+        }
+        @keyframes layui-rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="layui-layout layui-layout-admin">
+        <!-- 顶部导航栏 -->
+        <div class="layui-header">
+            <div class="layui-logo">AI模型对话测试</div>
+            <div class="layui-layout-right">
+                <span style="line-height: 60px; color: #fff; margin-right: 20px;">欢迎您，{{ current_user.username }}</span>
+                <a href="{{ url_for('logout') }}" class="layui-btn layui-btn-sm">退出登录</a>
+            </div>
+        </div>
+        
+        <!-- 主体内容 -->
+        <div class="layui-body">
+            <div class="chat-container">
+                <div class="chat-header">
+                    <div>
+                        <span>AI模型对话测试</span>
+                        <div class="chat-model-info">当前模型: {{ ai_engine.service_name }} - {{ ai_engine.model_name }}</div>
+                    </div>
+                    <a href="{{ url_for('ai_engines') }}" class="layui-btn layui-btn-primary layui-btn-sm">返回引擎列表</a>
+                </div>
+                
+                <div class="chat-history" id="chatHistory">
+                    <!-- 初始欢迎消息 -->
+                    <div class="chat-message ai">
+                        <div class="chat-avatar ai">AI</div>
+                        <div class="chat-content">
+                            您好！我是{{ ai_engine.service_name }}的{{ ai_engine.model_name }}模型。有什么可以帮您的吗？
+                            <div class="chat-time">{{ current_time }}</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="loading-indicator" id="loadingIndicator">
+                    <i class="layui-icon layui-icon-loading"></i> 正在思考中...
+                </div>
+                
+                <div class="chat-input-area">
+                    <textarea class="chat-input" id="chatInput" placeholder="请输入您的问题..."></textarea>
+                    <div class="chat-actions">
+                        <button class="layui-btn layui-btn-primary btn-clear" id="btnClear">清除对话</button>
+                        <button class="layui-btn layui-btn-blue" id="btnSend">发送消息</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="{{ url_for('static', filename='layui/layui.js') }}"></script>
+    <script>
+        layui.use(['layer', 'jquery'], function() {
+            var layer = layui.layer;
+            var $ = layui.jquery;
+            
+            // 获取元素
+            var chatHistory = $('#chatHistory');
+            var chatInput = $('#chatInput');
+            var btnSend = $('#btnSend');
+            var btnClear = $('#btnClear');
+            var loadingIndicator = $('#loadingIndicator');
+            
+            // 发送消息
+            function sendMessage() {
+                var message = chatInput.val().trim();
+                if (!message) {
+                    layer.msg('请输入消息内容', {icon: 5});
+                    return;
+                }
+                
+                // 添加用户消息到聊天记录
+                var userMessageHtml = `
+                    <div class="chat-message user">
+                        <div class="chat-content">
+                            ${message}
+                            <div class="chat-time">${getCurrentTime()}</div>
+                        </div>
+                        <div class="chat-avatar user">我</div>
+                    </div>
+                `;
+                chatHistory.append(userMessageHtml);
+                
+                // 清空输入框
+                chatInput.val('');
+                
+                // 滚动到底部
+                scrollToBottom();
+                
+                // 显示加载状态
+                loadingIndicator.show();
+                
+                // 发送消息到后端
+                $.ajax({
+                    url: '{{ url_for("ai_chat", engine_id=ai_engine.id) }}',
+                    type: 'POST',
+                    data: {message: message},
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.success) {
+                            // 添加AI回复到聊天记录
+                            var aiMessageHtml = `
+                                <div class="chat-message ai">
+                                    <div class="chat-avatar ai">AI</div>
+                                    <div class="chat-content">
+                                        ${response.response}
+                                        <div class="chat-time">${getCurrentTime()}</div>
+                                    </div>
+                                </div>
+                            `;
+                            chatHistory.append(aiMessageHtml);
+                            scrollToBottom();
+                        } else {
+                            layer.msg('请求失败: ' + response.error, {icon: 5});
+                        }
+                    },
+                    error: function() {
+                        layer.msg('网络错误，请稍后重试', {icon: 5});
+                    },
+                    complete: function() {
+                        // 隐藏加载状态
+                        loadingIndicator.hide();
+                    }
+                });
+            }
+            
+            // 清除对话
+            function clearChat() {
+                layer.confirm('确定要清除所有对话记录吗？', {
+                    btn: ['确定','取消']
+                }, function() {
+                    // 保留初始欢迎消息
+                    var welcomeMessage = chatHistory.find('.chat-message:first');
+                    chatHistory.empty().append(welcomeMessage);
+                    scrollToBottom();
+                    layer.msg('对话已清除', {icon: 1});
+                });
+            }
+            
+            // 获取当前时间
+            function getCurrentTime() {
+                var now = new Date();
+                var hours = now.getHours().toString().padStart(2, '0');
+                var minutes = now.getMinutes().toString().padStart(2, '0');
+                return hours + ':' + minutes;
+            }
+            
+            // 滚动到底部
+            function scrollToBottom() {
+                chatHistory.scrollTop(chatHistory[0].scrollHeight);
+            }
+            
+            // 发送按钮点击事件
+            btnSend.on('click', sendMessage);
+            
+            // 清除按钮点击事件
+            btnClear.on('click', clearChat);
+            
+            // 回车键发送消息（Shift+Enter换行）
+            chatInput.on('keydown', function(e) {
+                if (e.keyCode === 13 && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+            
+            // 初始化滚动到底部
+            scrollToBottom();
+        });
+    </script>
+</body>
+</html>

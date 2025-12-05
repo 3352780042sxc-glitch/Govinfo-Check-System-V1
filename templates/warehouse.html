@@ -1,0 +1,482 @@
+{% extends "base.html" %}
+
+{% block title %}数据仓库管理{% endblock %}
+
+{% block content %}
+<div class="layui-card">
+    <div class="layui-card-header">
+        <div class="layui-inline">
+            <div class="layui-input-inline">
+                <input type="text" name="content" placeholder="内容" autocomplete="off" class="layui-input">
+            </div>
+            <div class="layui-input-inline">
+                <input type="text" name="source" placeholder="来源" autocomplete="off" class="layui-input">
+            </div>
+            <button class="layui-btn layui-btn-sm" data-type="reload">查询</button>
+            <button class="layui-btn layui-btn-sm layui-btn-primary" id="refresh-data">刷新数据</button>
+            <button class="layui-btn layui-btn-sm layui-btn-normal" id="ai-analyze">AI智能分析</button>
+        </div>
+    </div>
+    <div class="layui-card-body">
+        <!-- 数据表格 -->
+        <table id="warehouse-table" lay-filter="warehouse-table"></table>
+    </div>
+</div>
+
+<!-- 操作栏模板 -->
+<script type="text/html" id="toolbar">
+    <div class="layui-btn-container">
+        <button class="layui-btn layui-btn-danger layui-btn-sm" lay-event="batchDelete">批量删除</button>
+        <button class="layui-btn layui-btn-success layui-btn-sm" lay-event="batchCrawl">详细内容采集</button>
+        <button class="layui-btn layui-btn-normal layui-btn-sm" lay-event="batchAssociateRules">关联采集规则</button>
+        <button class="layui-btn layui-btn-primary layui-btn-sm" lay-event="autoAssociateRules">一键自动关联</button>
+    </div>
+</script>
+
+<!-- 操作列模板 -->
+<script type="text/html" id="barDemo">
+    <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="edit">编辑</a>
+    <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="preview">预览</a>
+    <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="ai">AI分析</a>
+    <a class="layui-btn layui-btn-xs layui-btn-info" lay-event="crawl">详细采集</a>
+    <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">删除</a>
+</script>
+
+<!-- 深度采集状态模板 -->
+<script type="text/html" id="isDeepCrawledTpl">
+    {% raw %}{{# if(d.is_deep_crawled) {
+        return '<span class="layui-badge layui-bg-green">是</span>';
+    } else {
+        return '<span class="layui-badge layui-bg-gray">否</span>';
+    }}}{% endraw %}
+</script>
+
+<!-- 采集状态模板 -->
+<script type="text/html" id="statusTpl">
+    {% raw %}{{# if(d.deep_crawl_status === '未采集') {
+        return '<span class="layui-badge layui-bg-gray">未采集</span>';
+    } else if(d.deep_crawl_status === '进行中') {
+        return '<span class="layui-badge layui-bg-blue">进行中</span>';
+    } else if(d.deep_crawl_status === '已完成') {
+        return '<span class="layui-badge layui-bg-green">已完成</span>';
+    } else if(d.deep_crawl_status === '已失败') {
+        return '<span class="layui-badge layui-bg-red">已失败</span>';
+    } else {
+        return d.deep_crawl_status;
+    }}}{% endraw %}
+</script>
+
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+layui.use(['table', 'layer', 'form', 'jquery'], function() {
+    var table = layui.table;
+    var layer = layui.layer;
+    var form = layui.form;
+    var $ = layui.jquery;
+    
+    // 渲染表格
+    table.render({
+        elem: '#warehouse-table',
+        url: '/warehouse/data', // 数据接口
+        toolbar: '#toolbar', // 启用头部工具栏
+        page: true, // 开启分页
+        limit: 10, // 默认每页数据条数
+        limits: [10, 20, 30, 50, 100], // 可选每页数据条数
+        loading: true, // 加载动画
+        cols: [[ // 表头
+            {type: 'checkbox', fixed: 'left'},
+            {field: 'id', title: 'ID', width: 80, fixed: 'left', sort: true},
+            {field: 'title', title: '标题', minWidth: 200, templet: function(d) {
+                return '<a href="' + d.original_url + '" target="_blank" class="layui-table-link" title="' + d.title + '">' + 
+                       d.title.substring(0, 30) + (d.title.length > 30 ? '...' : '') + '</a>';
+            }},
+            {field: 'source', title: '来源', width: 120, templet: function(d) {
+                if (d.rules && d.rules.length > 0) {
+                    return '<span style="color: #1E9FFF; font-weight: bold;">' + d.source + '</span>';
+                } else {
+                    return d.source;
+                }
+            }},
+            {field: 'is_deep_crawled', title: '深度采集', width: 120, templet: '#isDeepCrawledTpl'},
+            {field: 'deep_crawl_status', title: '采集状态', width: 120, templet: '#statusTpl'},
+            {field: 'created_at', title: '创建时间', width: 180, sort: true, templet: function(d) {
+                return new Date(d.created_at).toLocaleString('zh-CN');
+            }},
+            {fixed: 'right', title: '操作', toolbar: '#barDemo', width: 280}
+        ]]
+    });
+    
+    // 监听表格头部工具栏事件
+    table.on('toolbar(warehouse-table)', function(obj) {
+        var checkStatus = table.checkStatus(obj.config.id);
+        var data = checkStatus.data;
+        
+        switch(obj.event) {
+            case 'batchDelete':
+                // 批量删除
+                if (data.length === 0) {
+                    layer.msg('请选择要删除的数据', {icon: 2});
+                    return;
+                }
+                
+                var ids = data.map(function(item) { return item.id; });
+                layer.confirm('确定要删除选中的' + ids.length + '条数据吗？', {
+                    icon: 3,
+                    title: '批量删除确认'
+                }, function(index) {
+                    $.ajax({
+                        url: '/warehouse/batch_delete',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify({ids: ids}),
+                        success: function(res) {
+                            if (res.success) {
+                                layer.msg(res.message, {icon: 1});
+                                table.reload('warehouse-table');
+                            } else {
+                                layer.msg(res.message, {icon: 2});
+                            }
+                        },
+                        error: function() {
+                            layer.msg('批量删除请求失败，请重试', {icon: 2});
+                        }
+                    });
+                    layer.close(index);
+                });
+                break;
+            
+            case 'batchCrawl':
+                // 批量详细内容采集
+                if (data.length === 0) {
+                    layer.msg('请选择要采集的数据', {icon: 2});
+                    return;
+                }
+                
+                var ids = data.map(function(item) { return item.id; });
+                layer.confirm('确定要对选中的' + ids.length + '条数据进行详细内容采集吗？', {
+                    icon: 3,
+                    title: '批量详细内容采集确认'
+                }, function(index) {
+                    $.ajax({
+                        url: '/warehouse/batch_crawl',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify({ids: ids}),
+                        success: function(res) {
+                            if (res.success) {
+                                layer.msg(res.message, {icon: 1});
+                                table.reload('warehouse-table');
+                            } else {
+                                layer.msg(res.message, {icon: 2});
+                            }
+                        },
+                        error: function() {
+                            layer.msg('批量详细内容采集请求失败，请重试', {icon: 2});
+                        }
+                    });
+                    layer.close(index);
+                });
+                break;
+                
+            case 'batchAssociateRules':
+                // 批量关联采集规则
+                if (data.length === 0) {
+                    layer.msg('请选择要关联规则的数据', {icon: 2});
+                    return;
+                }
+                
+                // 获取所有采集规则
+                $.ajax({
+                    url: '/crawl_rules/all',
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function(res) {
+                        if (res.success) {
+                            // 生成规则选择表单
+                            var rulesHtml = '<div style="max-height: 300px; overflow-y: auto;">';
+                            res.rules.forEach(function(rule) {
+                                rulesHtml += '<div class="layui-form-item">';
+                                rulesHtml += '<input type="checkbox" name="rule_ids" lay-skin="primary" title="' + rule.site_name + '" value="' + rule.id + '">';
+                                rulesHtml += '</div>';
+                            });
+                            rulesHtml += '</div>';
+                            
+                            // 创建选择规则的模态框
+                            layer.open({
+                                type: 1,
+                                title: '选择采集规则',
+                                area: ['500px', '400px'],
+                                content: '<form class="layui-form" style="padding: 20px;">' + rulesHtml + '</form>',
+                                btn: ['确定', '取消'],
+                                btnAlign: 'c',
+                                success: function(layero) {
+                                    // 重新渲染表单
+                                    layui.form.render('checkbox', '');
+                                },
+                                yes: function(index, layero) {
+                                    // 获取选中的规则ID
+                                    var ruleIds = [];
+                                    layero.find('input[name="rule_ids"]:checked').each(function() {
+                                        ruleIds.push($(this).val());
+                                    });
+                                    
+                                    if (ruleIds.length === 0) {
+                                        layer.msg('请选择要关联的采集规则', {icon: 2});
+                                        return;
+                                    }
+                                    
+                                    // 执行批量关联
+                                    var ids = data.map(function(item) { return item.id; });
+                                    $.ajax({
+                                        url: '/warehouse/batch_associate_rules',
+                                        type: 'POST',
+                                        contentType: 'application/json',
+                                        data: JSON.stringify({ids: ids, rule_ids: ruleIds}),
+                                        success: function(res) {
+                                            if (res.success) {
+                                                layer.msg(res.message, {icon: 1});
+                                                table.reload('warehouse-table');
+                                            } else {
+                                                layer.msg(res.message, {icon: 2});
+                                            }
+                                        },
+                                        error: function() {
+                                            layer.msg('批量关联请求失败，请重试', {icon: 2});
+                                        }
+                                    });
+                                    
+                                    layer.close(index);
+                                }
+                            });
+                        } else {
+                            layer.msg('获取采集规则失败', {icon: 2});
+                        }
+                    },
+                    error: function() {
+                        layer.msg('获取采集规则请求失败，请重试', {icon: 2});
+                    }
+                });
+                break;
+            case 'autoAssociateRules':
+                // 一键自动关联
+                if (data.length === 0) {
+                    layer.msg('请选择要自动关联规则的数据', {icon: 2});
+                    return;
+                }
+                
+                layer.confirm('确定要对选中的' + data.length + '条数据进行一键自动关联吗？', {
+                    icon: 3,
+                    title: '一键自动关联确认'
+                }, function(index) {
+                    // 执行自动关联
+                    var ids = data.map(function(item) { return item.id; });
+                    $.ajax({
+                        url: '/warehouse/auto_associate_rules',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify({ids: ids}),
+                        success: function(res) {
+                            if (res.success) {
+                                layer.msg(res.message, {icon: 1});
+                                table.reload('warehouse-table');
+                            } else {
+                                layer.msg(res.message, {icon: 2});
+                            }
+                        },
+                        error: function() {
+                            layer.msg('自动关联请求失败，请重试', {icon: 2});
+                        }
+                    });
+                    
+                    layer.close(index);
+                });
+                break;
+        }
+    });
+    
+    // 监听表格行工具事件
+    table.on('tool(warehouse-table)', function(obj) {
+        var data = obj.data;
+        
+        switch(obj.event) {
+            case 'edit':
+                // 编辑
+                window.location.href = '/warehouse/edit/' + data.id;
+                break;
+                
+            case 'delete':
+                // 删除
+                layer.confirm('确定要删除这条数据吗？', {
+                    icon: 3,
+                    title: '删除确认'
+                }, function(index) {
+                    $.ajax({
+                        url: '/warehouse/' + data.id + '/delete',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        success: function(res) {
+                            if (res.success) {
+                                layer.msg(res.message, {icon: 1});
+                                obj.del(); // 删除表格行
+                            } else {
+                                layer.msg(res.message, {icon: 2});
+                            }
+                        },
+                        error: function() {
+                            layer.msg('删除失败，请重试', {icon: 2});
+                        }
+                    });
+                    layer.close(index);
+                });
+                break;
+                
+            case 'ai':
+                // AI分析
+                layer.confirm('确定要对这条数据进行AI智能分析吗？', {
+                    icon: 3,
+                    title: 'AI分析确认'
+                }, function(index) {
+                    $.ajax({
+                        url: '/warehouse/ai_analysis/' + data.id,
+                        type: 'POST',
+                        contentType: 'application/json',
+                        success: function(res) {
+                            if (res.success) {
+                                layer.alert(res.message, {icon: 1});
+                            } else {
+                                layer.msg(res.message, {icon: 2});
+                            }
+                        },
+                        error: function() {
+                            layer.msg('AI分析请求失败，请重试', {icon: 2});
+                        }
+                    });
+                    layer.close(index);
+                });
+                break;
+                
+            case 'crawl':
+                // 详细采集
+                layer.confirm('确定要对这条数据进行详细内容采集吗？', {
+                    icon: 3,
+                    title: '详细内容采集确认'
+                }, function(index) {
+                    $.ajax({
+                        url: '/warehouse/' + data.id + '/crawl',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        success: function(res) {
+                            if (res.success) {
+                                layer.msg(res.message, {icon: 1});
+                                table.reload('warehouse-table');
+                            } else {
+                                layer.msg(res.message, {icon: 2});
+                            }
+                        },
+                        error: function() {
+                            layer.msg('详细内容采集请求失败，请重试', {icon: 2});
+                        }
+                    });
+                    layer.close(index);
+                });
+                break;
+                
+            case 'preview':
+                // 预览
+                $.ajax({
+                    url: '/warehouse/' + data.id + '/preview',
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function(res) {
+                        if (res.success) {
+                            // 使用layer.open创建预览模态框
+                            layer.open({
+                                type: 1,
+                                title: '数据预览 - ' + res.data.title,
+                                area: ['80%', '80%'],
+                                content: '<div style="padding: 20px;">' +
+                                         '<h3 style="margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 10px;">' + res.data.title + '</h3>' +
+                                         '<p><strong>来源：</strong>' + res.data.source + '</p>' +
+                                         '<p><strong>URL：</strong><a href="' + res.data.original_url + '" target="_blank">' + res.data.original_url + '</a></p>' +
+                                         '<p><strong>创建时间：</strong>' + res.data.created_at + '</p>' +
+                                         '<p><strong>深度采集状态：</strong>' + res.data.deep_crawl_status + '</p>' +
+                                         '<div style="margin-top: 20px; padding: 15px; background-color: #f9f9f9; border-radius: 5px;">' +
+                                         '<h4 style="margin-bottom: 10px;">详细内容：</h4>' +
+                                         '<div style="white-space: pre-wrap; word-break: break-word;">' + (res.data.content || '暂无详细内容') + '</div>' +
+                                         '</div>' +
+                                         '</div>',
+                                btn: ['关闭'],
+                                btnAlign: 'c'
+                            });
+                        } else {
+                            layer.msg(res.message, {icon: 2});
+                        }
+                    },
+                    error: function() {
+                        layer.msg('预览请求失败，请重试', {icon: 2});
+                    }
+                });
+                break;
+        }
+    });
+    
+    // 刷新数据按钮
+    $('#refresh-data').on('click', function() {
+        table.reload('warehouse-table', {
+            page: {
+                curr: 1 // 重新从第 1 页开始
+            }
+        });
+    });
+    
+    // AI智能分析按钮
+    $('#ai-analyze').on('click', function() {
+        var checkStatus = table.checkStatus('warehouse-table');
+        var data = checkStatus.data;
+        
+        if (data.length === 0) {
+            layer.msg('请选择要分析的数据', {icon: 2});
+            return;
+        }
+        
+        var ids = data.map(function(item) { return item.id; });
+        layer.confirm('确定要对选中的' + ids.length + '条数据进行AI智能分析吗？', {
+            icon: 3,
+            title: '批量AI分析确认'
+        }, function(index) {
+            // 批量AI分析功能可以后续扩展
+            layer.msg('批量AI分析功能开发中', {icon: 0});
+            layer.close(index);
+        });
+    });
+    
+    // 查询功能
+    var $ = layui.jquery,
+        active = {
+            reload: function() {
+                var content = $('input[name="content"]').val();
+                var source = $('input[name="source"]').val();
+                
+                // 执行重载
+                table.reload('warehouse-table', {
+                    page: {
+                        curr: 1 // 重新从第 1 页开始
+                    },
+                    where: {
+                        content: content,
+                        source: source
+                    }
+                });
+            }
+        };
+    
+    $('.layui-btn[data-type="reload"]').on('click', function() {
+        var type = $(this).data('type');
+        active[type] ? active[type].call(this) : '';
+    });
+});
+</script>
+{% endblock %}

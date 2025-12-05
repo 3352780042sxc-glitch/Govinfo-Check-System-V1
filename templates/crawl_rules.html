@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}采集规则库管理{% endblock %}
+
+{% block content %}
+<div class="layui-card">
+    <div class="layui-card-header">
+        <h3>采集规则库管理</h3>
+    </div>
+    <div class="layui-card-body">
+        <!-- 工具栏 -->
+        <div class="layui-btn-container">
+            <a href="{{ url_for('crawl_rules_add') }}" class="layui-btn layui-btn-normal">添加采集规则</a>
+            <button class="layui-btn layui-btn-danger" id="batch-delete">批量删除</button>
+        </div>
+        
+        <!-- 数据表格 -->
+        <table class="layui-table">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" name="all" lay-skin="primary" lay-filter="allChoose"></th>
+                    <th>ID</th>
+                    <th>站点名称</th>
+                    <th>站点URL</th>
+                    <th>标题XPath</th>
+                    <th>内容XPath</th>
+                    <th>创建时间</th>
+                    <th style="width:240px; text-align:center;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rule in rules.items %}
+                <tr>
+                    <td><input type="checkbox" name="checked" value="{{ rule.id }}" lay-skin="primary"></td>
+                    <td>{{ rule.id }}</td>
+                    <td>{{ rule.site_name }}</td>
+                    <td>
+                        <a href="{{ rule.site_url }}" target="_blank" class="layui-table-link" title="{{ rule.site_url }}">
+                            {{ rule.site_url|truncate(30) }}
+                        </a>
+                    </td>
+                    <td title="{{ rule.title_xpath }}">{{ rule.title_xpath|truncate(20) }}</td>
+                    <td title="{{ rule.content_xpath }}">{{ rule.content_xpath|truncate(20) }}</td>
+                    <td>{{ rule.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td>
+                        <a href="{{ url_for('crawl_rules_edit', id=rule.id) }}" class="layui-btn layui-btn-xs layui-btn-normal">编辑</a>
+                        <button class="layui-btn layui-btn-xs layui-btn-warm copy-btn" data-id="{{ rule.id }}">复制</button>
+                        <button class="layui-btn layui-btn-xs layui-btn-danger delete-btn" data-id="{{ rule.id }}">删除</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <!-- 分页 -->
+        <div class="layui-box layui-laypage layui-laypage-default">
+            {% if rules.has_prev %}
+            <a href="{{ url_for('crawl_rules', page=rules.prev_num) }}" class="layui-laypage-prev">上一页</a>
+            {% endif %}
+            
+            {% for page_num in rules.iter_pages(left_edge=2, left_current=2, right_current=2, right_edge=2) %}
+                {% if page_num %}
+                    {% if page_num == rules.page %}
+                    <span class="layui-laypage-curr"><em class="layui-laypage-em"></em><em>{{ page_num }}</em></span>
+                    {% else %}
+                    <a href="{{ url_for('crawl_rules', page=page_num) }}">{{ page_num }}</a>
+                    {% endif %}
+                {% else %}
+                <span class="layui-laypage-spr">…</span>
+                {% endif %}
+            {% endfor %}
+            
+            {% if rules.has_next %}
+            <a href="{{ url_for('crawl_rules', page=rules.next_num) }}" class="layui-laypage-next">下一页</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    layui.use(['layer', 'form'], function() {
+        var layer = layui.layer;
+        var form = layui.form;
+        
+        // 全选/取消全选
+        form.on('checkbox(allChoose)', function(data) {
+            var checked = data.elem.checked;
+            $('input[name="checked"]').each(function() {
+                this.checked = checked;
+            });
+            form.render('checkbox');
+        });
+        
+        // 监听删除按钮
+        $('.delete-btn').click(function() {
+            var id = $(this).data('id');
+            layer.confirm('确定要删除这条采集规则吗？', {
+                icon: 3,
+                title: '删除确认'
+            }, function(index) {
+                $.ajax({
+                    url: '/crawl_rules/' + id + '/delete',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    success: function(res) {
+                        if (res.success) {
+                            layer.msg(res.message, {icon: 1});
+                            setTimeout(function() {
+                                location.reload();
+                            }, 1000);
+                        } else {
+                            layer.msg(res.message, {icon: 2});
+                        }
+                    },
+                    error: function() {
+                        layer.msg('删除失败，请重试', {icon: 2});
+                    }
+                });
+                layer.close(index);
+            });
+        });
+        
+        // 监听复制按钮
+        $('.copy-btn').click(function() {
+            var id = $(this).data('id');
+            layer.confirm('确定要复制这条采集规则吗？', {
+                icon: 3,
+                title: '复制确认'
+            }, function(index) {
+                $.ajax({
+                    url: '/crawl_rules/' + id + '/copy',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    success: function(res) {
+                        if (res.success) {
+                            layer.msg(res.message, {icon: 1});
+                            setTimeout(function() {
+                                location.reload();
+                            }, 1000);
+                        } else {
+                            layer.msg(res.message, {icon: 2});
+                        }
+                    },
+                    error: function() {
+                        layer.msg('复制失败，请重试', {icon: 2});
+                    }
+                });
+                layer.close(index);
+            });
+        });
+        
+        // 批量删除
+        $('#batch-delete').click(function() {
+            var checked = [];
+            $('input[name="checked"]:checked').each(function() {
+                checked.push($(this).val());
+            });
+            
+            if (checked.length === 0) {
+                layer.msg('请选择要删除的采集规则', {icon: 2});
+                return;
+            }
+            
+            layer.confirm('确定要删除选中的' + checked.length + '条采集规则吗？', {
+                icon: 3,
+                title: '批量删除确认'
+            }, function(index) {
+                // 批量删除功能可以后续扩展
+                layer.msg('批量删除功能开发中', {icon: 0});
+                layer.close(index);
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

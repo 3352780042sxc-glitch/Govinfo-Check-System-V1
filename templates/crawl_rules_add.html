@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}添加采集规则{% endblock %}
+
+{% block content %}
+<div class="layui-card">
+    <div class="layui-card-header">
+        <h3>添加采集规则</h3>
+    </div>
+    <div class="layui-card-body">
+        <form class="layui-form" action="" method="post">
+            {{ form.hidden_tag() }}
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">站点名称</label>
+                <div class="layui-input-block">
+                    {{ form.site_name(class="layui-input", placeholder="请输入站点名称") }}
+                    {% for error in form.site_name.errors %}
+                        <div class="layui-form-mid layui-word-aux layui-text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">站点URL</label>
+                <div class="layui-input-block">
+                    {{ form.site_url(class="layui-input", placeholder="请输入站点URL") }}
+                    {% for error in form.site_url.errors %}
+                        <div class="layui-form-mid layui-word-aux layui-text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">标题XPath</label>
+                <div class="layui-input-block">
+                    {{ form.title_xpath(class="layui-input", placeholder="请输入标题XPath") }}
+                    {% for error in form.title_xpath.errors %}
+                        <div class="layui-form-mid layui-word-aux layui-text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <label class="layui-form-label">内容XPath</label>
+                <div class="layui-input-block">
+                    {{ form.content_xpath(class="layui-input", placeholder="请输入内容XPath") }}
+                    {% for error in form.content_xpath.errors %}
+                        <div class="layui-form-mid layui-word-aux layui-text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="layui-form-item layui-form-text">
+                <label class="layui-form-label">Request Headers</label>
+                <div class="layui-input-block">
+                    {{ form.request_headers(class="layui-textarea", placeholder="请输入JSON格式的Request Headers", style="height: 300px;") }}
+                    {% for error in form.request_headers.errors %}
+                        <div class="layui-form-mid layui-word-aux layui-text-danger">{{ error }}</div>
+                    {% endfor %}
+                    <div class="layui-form-mid layui-word-aux">
+                        <p>支持两种格式：</p>
+                        <h4>1. JSON格式示例：</h4>
+                        <pre style="background-color: #f5f5f5; padding: 10px; margin-top: 10px;">{
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+    "Accept-Language": "zh-CN,zh;q=0.8,zh-TW;q=0.7,zh-HK;q=0.5,en-US;q=0.3,en;q=0.2"
+}</pre>
+                        <h4>2. 普通文本格式（可直接从浏览器复制）示例：</h4>
+                        <pre style="background-color: #f5f5f5; padding: 10px; margin-top: 10px;">Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+Accept-Encoding: gzip, deflate, br, zstd
+Accept-Language: zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0</pre>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="layui-form-item">
+                <div class="layui-input-block">
+                    {{ form.submit(class="layui-btn") }}
+                    <a href="{{ url_for('crawl_rules') }}" class="layui-btn layui-btn-primary">返回列表</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    layui.use(['form', 'layer'], function() {
+        var form = layui.form;
+        var layer = layui.layer;
+        
+        // 表单验证
+        form.verify({
+            required: function(value, item) {
+                if (!value || value.trim() === '') {
+                    return '此项为必填项';
+                }
+            }
+        });
+        
+        // 渲染表单
+        form.render();
+    });
+});
+</script>
+{% endblock %}
